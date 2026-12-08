@@ -13,10 +13,10 @@ export function resolveSiteOrigin(value: string | undefined) {
   const configured = value?.trim();
   if (!configured) return undefined;
   const url = URL.parse(configured);
-  if (!url || url.protocol !== "https:" || url.href !== `${url.origin}/` ||
-    /(?:^|\.)pages\.dev\.?$/.test(url.hostname)) {
-  throw new Error("SITE_URL must be an HTTPS origin on the confirmed public domain, without credentials, path, query, or fragment. Leave it unset for pages.dev.");
+  if (!url || url.protocol !== "https:" || url.href !== `${url.origin}/`) {
+  throw new Error("SITE_URL must be a valid HTTPS origin without credentials, path, query, or fragment.");
 }
+
   return url.origin;
 }
 
