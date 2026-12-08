@@ -14,9 +14,9 @@ export function resolveSiteOrigin(value: string | undefined) {
   if (!configured) return undefined;
   const url = URL.parse(configured);
   if (!url || url.protocol !== "https:" || url.href !== `${url.origin}/` ||
-      /(?:^|\.)pages\.dev\.?$/.test(url.hostname)) {
-    throw new Error("SITE_URL must be an HTTPS origin on the confirmed public domain, without credentials, path, query, or fragment. Leave it unset for pages.dev.");
-  }
+    /(?:^|\.)pages\.dev\.?$/.test(url.hostname)) {
+  throw new Error("SITE_URL must be an HTTPS origin on the confirmed public domain, without credentials, path, query, or fragment. Leave it unset for pages.dev.");
+}
   return url.origin;
 }
 
