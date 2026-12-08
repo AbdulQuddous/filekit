@@ -32,7 +32,7 @@ Open `http://localhost:3000/` in development. The production build exports `out/
 
 ## Public URL and search discovery
 
-For an indexable build, set `SITE_URL` to the confirmed public origin before running `npm run build`. It accepts an HTTP or HTTPS origin, including an optional port, without a path, query, or fragment. See [`.env.example`](.env.example). The export includes canonical and social URLs, `robots.txt`, `sitemap.xml`, and a local social preview image. Builds with no `SITE_URL` emit `noindex` page metadata, an empty sitemap, and a crawler disallow rule for previews.
+For an indexable build, set `SITE_URL` to the confirmed HTTPS origin before running `npm run build`. Use the custom domain without a path, query, or fragment. The export includes canonical and social URLs, `robots.txt`, `sitemap.xml`, and a local social preview image. Builds with no `SITE_URL` and Cloudflare branch previews emit `noindex` metadata and an empty sitemap. Their `robots.txt` lets crawlers read the `noindex` directive and omits the sitemap link. See the [Cloudflare Pages deployment guide](CLOUDFLARE_DEPLOYMENT.md) and [`.env.example`](.env.example).
 
 The home page features tool search and category navigation. The all-tools directory adds filters for image, PDF, document, converter, and additional utility workflows. Tool pages live at `/tools/<slug>/`. The six original top-level tool URLs still work and reference their corresponding canonical pages. JavaScript is required for processing.
 

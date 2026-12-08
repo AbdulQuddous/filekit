@@ -74,3 +74,16 @@
 - [x] Preserve editable text and source-page breaks. Improve clear two-column reading order, fallback fonts, available whole-line bold and italic styling, short semantic lists and aligned numeric tables.
 - [x] Open a browser-generated DOCX in Microsoft Word, edit a table cell, save, and reopen the document with the edit intact.
 - [ ] Extend PDF-to-Word coverage for embedded images, mixed inline styles, complex reading order, and less structured tables. OCR remains a separate effort.
+
+## Cloudflare Pages prelaunch
+
+- [x] Pin Node 24.20.0 and validate the complete static export against Pages file and size limits.
+- [x] Add Pages security and cache rules, permanent redirects for all six legacy URLs, and verify the custom 404, worker MIME types and cache headers in the static test server.
+- [x] Verify the 50 tool pages and 64 sitemap URLs with a fixture HTTPS origin. Check unique titles and descriptions, canonical and social metadata, static headings, breadcrumbs, links, guides and exclusions.
+- [x] Verify an empty sitemap and page-level `noindex` with no origin and on a Pages preview branch that inherits a fixture production origin.
+- [x] Run local Chrome, Firefox and WebKit suites and record browser-specific results in the deployment guide.
+- [x] Measure local Lighthouse performance, initial JavaScript and prefetch traffic. Remove eager prefetch for tool cards.
+- [x] Preserve local processing and keep analytics and advertising disabled in the deployment guide.
+- [ ] Recheck Firefox’s WebP downloads and complete real Safari, LibreOffice and manual screen-reader testing.
+- [ ] Confirm the public custom domain and support address, approve the draft policies, and run the live Pages and HTTPS checks.
+- [ ] Verify search ownership and submit the live canonical sitemap once the domain is active.

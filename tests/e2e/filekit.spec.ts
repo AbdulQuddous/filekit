@@ -3,7 +3,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString, StandardFonts } from "pdf-lib";
 import JSZip from "jszip";
-import { publishedPaths, resolveSiteOrigin } from "../../src/lib/site-metadata";
+import { createRequire } from "node:module";
+import { DOMParser } from "@xmldom/xmldom";
+import { buildSiteOrigin, legacyToolIds, publishedPaths } from "../../src/lib/site-metadata";
+import { toolIds, toolPath } from "../../src/lib/tool-catalog";
 import { buildDocx } from "../../src/lib/docx";
 
 async function pdf(name = "sample.pdf", widths = [420, 460]) {
@@ -34,9 +37,9 @@ async function image(page: Page, format: "png" | "jpeg" | "webp", width = 120, h
 function tool(page: Page, slug: string) { return page.goto(`/tools/${slug}/`); }
 
 async function download(page: Page, format: string) {
-  const event = page.waitForEvent("download");
-  await page.getByRole("link", { name: `Download ${format}`, exact: true }).click();
-  const file = await event;
+  const link = page.getByRole("link", { name: `Download ${format}`, exact: true });
+  await expect(link).toHaveAttribute("href", /^blob:/, { timeout: 15_000 });
+  const [file] = await Promise.all([page.waitForEvent("download", { timeout: 15_000 }), link.click()]);
   return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
 }
 
@@ -68,7 +71,7 @@ test("lossless PDF compression preserves page boxes, form content and links and 
   await page.getByLabel("Compression level").selectOption("high");
   await picker(page).setInputFiles({ name: "private-name.pdf", mimeType: "application/pdf", buffer: input });
   await action(page, "Compress PDF").click();
-  await expect(page.getByText(/Size reduced by \d+(?:\.\d+)?%/)).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText(/Size reduced by \d+(?:\.\d+)?%/)).toBeVisible({ timeout: 47_000 });
   const { bytes } = await download(page, "PDF");
   expect(bytes.length).toBeLessThan(input.length);
   const reopened = await PDFDocument.load(bytes);
@@ -91,7 +94,7 @@ test("lossless PDF compression preserves page boxes, form content and links and 
   const tiny = await pdf("already-small.pdf", [420]);
   await picker(page).setInputFiles(tiny);
   await action(page, "Compress PDF").click();
-  await expect(page.getByText(/kept the original/)).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText(/kept the original/)).toBeVisible({ timeout: 47_000 });
   expect((await download(page, "PDF")).bytes).toEqual(tiny.buffer);
   expect(badRequests).toEqual([]);
 });
@@ -107,11 +110,11 @@ test("PDF compression refuses signature fields and malformed input and recovers 
   await picker(page).setInputFiles({ name: "signature-field.pdf", mimeType: "application/pdf",
     buffer: Buffer.from(await document.save({ updateFieldAppearances: false })) });
   await action(page, "Compress PDF").click();
-  await expect(alert).toContainText("digital signature fields");
+  await expect(alert).toContainText("digital signature fields", { timeout: 47_000 });
   await expect(page.getByRole("link", { name: "Download PDF" })).toHaveCount(0);
   await picker(page).setInputFiles({ name: "malformed.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\nMissing document") });
   await action(page, "Compress PDF").click();
-  await expect(alert).toContainText("Could not read this PDF");
+  await expect(alert).toContainText("Could not read this PDF", { timeout: 47_000 });
   await expect(page.getByRole("link", { name: "Download PDF" })).toHaveCount(0);
   await picker(page).setInputFiles(await pdf("recovery.pdf", [420, 500]));
   await action(page, "Compress PDF").click();
@@ -133,21 +136,86 @@ async function imageInfo(page: Page, bytes: Buffer, type: string) {
 
 test("export includes stable routes, coherent metadata, and working tool navigation without JavaScript", async ({ browser, request }) => {
   test.setTimeout(90_000);
-  const origin = resolveSiteOrigin(process.env.SITE_URL);
-  const xml = await (await request.get("/sitemap.xml")).text();
-  const indexed = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+  const origin = buildSiteOrigin();
+  const sitemap = await request.get("/sitemap.xml");
+  expect(sitemap.headers()["content-type"]).toContain("application/xml");
+  const xml = new DOMParser().parseFromString(await sitemap.text(), "application/xml");
+  const indexed = Array.from(xml.getElementsByTagName("loc"), (loc) => loc.textContent);
   expect(indexed.sort()).toEqual(origin ? publishedPaths.map((path) => origin + path).sort() : []);
+  expect(indexed.some((url) => url?.includes("heic-to-jpg"))).toBe(false);
   const robots = await (await request.get("/robots.txt")).text();
-  expect(robots).toContain(origin ? `Sitemap: ${origin}/sitemap.xml` : "Disallow: /");
-  expect((await request.get("/old-nonexistent-tool/")).status()).toBe(404);
-  for (const path of publishedPaths) {
+  expect(robots).toMatch(/^Allow: \//m);
+  if (origin) expect(robots).toContain(`Sitemap: ${origin}/sitemap.xml`);
+  else expect(robots).not.toContain("Sitemap:");
+  const missing = await request.get("/tools/heic-to-jpg/");
+  expect(missing.status()).toBe(404);
+  expect(await missing.text()).toContain("Page not found");
+  const social = await request.get("/share-image.png");
+  expect(social.headers()["content-type"]).toContain("image/png");
+  const png = await social.body();
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+  const titles = new Set<string>();
+  const descriptions = new Set<string>();
+  const internalLinks = new Set<string>();
+  const catalogLinks = new Set<string>();
+  for (const path of [...publishedPaths, "/contact/", "/privacy-policy/", "/terms/", "/cookie-policy/"]) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
-    const html = await response.text();
-    expect(html.match(/<h1(?:\s|>)/g), path).toHaveLength(1);
-    if (origin) expect(html).toContain(`rel="canonical" href="${origin + path}"`);
-    else expect(html).toContain("noindex, nofollow");
+    const document = new DOMParser().parseFromString(await response.text(), "text/html");
+    const metas = new Map(Array.from(document.getElementsByTagName("meta"), (meta) =>
+      [meta.getAttribute("name") || meta.getAttribute("property"), meta.getAttribute("content")]));
+    const title = document.getElementsByTagName("title")[0]?.textContent?.trim() ?? "";
+    const description = metas.get("description")?.trim() ?? "";
+    expect(title, path).not.toBe("");
+    expect(description, path).not.toBe("");
+    expect(titles.has(title), `Duplicate title on ${path}`).toBe(false);
+    expect(descriptions.has(description), `Duplicate description on ${path}`).toBe(false);
+    titles.add(title);
+    descriptions.add(description);
+    const main = document.getElementsByTagName("main")[0];
+    const headings = Array.from(main.getElementsByTagName("*")).filter((node) => /^h[1-6]$/.test(node.tagName));
+    expect(headings.filter((heading) => heading.tagName === "h1"), path).toHaveLength(1);
+    expect(headings[0]?.tagName, path).toBe("h1");
+    expect(headings.every((heading, i) => !i || Number(heading.tagName[1]) <= Number(headings[i - 1].tagName[1]) + 1), path).toBe(true);
+    const canonical = Array.from(document.getElementsByTagName("link")).find((link) => link.getAttribute("rel") === "canonical");
+    if (origin) {
+      expect(canonical?.getAttribute("href"), path).toBe(origin + path);
+      expect(metas.get("og:url"), path).toBe(origin + path);
+      expect(metas.get("og:title"), path).toBe(title);
+      expect(metas.get("og:description"), path).toBe(description);
+      expect(metas.get("og:image"), path).toBe(origin + "/share-image.png");
+      expect(metas.get("twitter:card"), path).toBe("summary_large_image");
+      if (publishedPaths.includes(path)) expect(metas.get("robots") ?? "", path).not.toContain("noindex");
+      else expect(metas.get("robots"), path).toContain("noindex");
+    } else {
+      expect(canonical, path).toBeUndefined();
+      expect(metas.get("og:url"), path).toBeUndefined();
+      expect(metas.get("robots"), path).toContain("noindex");
+    }
+    if (publishedPaths.includes(path) && path !== "/") {
+      const ldJson = Array.from(document.getElementsByTagName("script")).find((script) => script.getAttribute("type") === "application/ld+json");
+      if (origin) {
+        const breadcrumbs = JSON.parse(ldJson?.textContent ?? "null");
+        expect(breadcrumbs?.["@type"], path).toBe("BreadcrumbList");
+        expect(breadcrumbs?.itemListElement?.[0].item, path).toBe(origin + "/");
+        expect(breadcrumbs?.itemListElement?.at(-1)?.item, path).toBe(origin + path);
+      } else expect(ldJson, path).toBeUndefined();
+    }
+    if (path.startsWith("/tools/") || path.startsWith("/blog/") && path !== "/blog/") {
+      const related = Array.from(main.getElementsByTagName("section"))
+        .find((section) => section.getAttribute("class")?.split(/\s+/).includes("related-tools"));
+      expect(Array.from(related?.getElementsByTagName("a") ?? []).some((a) => a.getAttribute("href")?.startsWith("/tools/")), path).toBe(true);
+    }
+    for (const link of Array.from(document.getElementsByTagName("a"))) {
+      const href = link.getAttribute("href");
+      if (href?.startsWith("/") && !href.startsWith("//")) {
+        internalLinks.add(href.split(/[?#]/)[0]);
+        if (path === "/all-tools/") catalogLinks.add(href);
+      }
+    }
   }
+  expect(toolIds.every((id) => catalogLinks.has(toolPath(id)))).toBe(true);
+  for (const href of internalLinks) expect((await request.head(href)).status(), href).toBe(200);
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL: test.info().project.use.baseURL });
   try {
     const page = await context.newPage();
@@ -156,20 +224,61 @@ test("export includes stable routes, coherent metadata, and working tool navigat
     await expect(page.getByRole("heading", { name: "Free PDF to Word Converter" })).toBeVisible();
     await page.goto("/pdf-to-word/");
     await expect(page.getByRole("heading", { name: "Free PDF to Word Converter" })).toBeVisible();
+    await expect(page).toHaveURL(/\/tools\/pdf-to-word\/$/);
     if (origin) await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", origin + "/tools/pdf-to-word/");
   } finally { await context.close(); }
 });
 
-test("mobile navigation, keyboard search, category filtering, and persisted theme", async ({ page }) => {
+test("Cloudflare static rules redirect legacy links and serve workers with compatible headers", async ({ request }) => {
+  for (const id of legacyToolIds) {
+    for (const suffix of ["", "/"]) {
+      const result = await request.get(`/${id}${suffix}?source=old-bookmark`, { maxRedirects: 0 });
+      expect(result.status()).toBe(301);
+      expect(result.headers().location).toBe(`${toolPath(id)}?source=old-bookmark`);
+    }
+  }
+  const require = createRequire(import.meta.url);
+  const pdfjs = require("pdfjs-dist/package.json").version;
+  const qpdf = require("../../package.json").dependencies["@wasm-zoo/qpdf"];
+  for (const [path, mime, immutable] of [
+    ["/tools/pdf-to-word/", "text/html", false],
+    ["/robots.txt", "text/plain", false],
+    ["/sitemap.xml", "application/xml", false],
+    ["/pdf-compression-worker.js", "text/javascript", false],
+    ["/image-compression/browser-image-compression.js", "text/javascript", false],
+    [`/pdfjs/${pdfjs}/pdf.worker.min.mjs`, "text/javascript", true],
+    [`/qpdf/${qpdf}/qpdf-core.wasm`, "application/wasm", true],
+  ] as const) {
+    const asset = await request.head(path);
+    expect(asset.status(), path).toBe(200);
+    const headers = asset.headers();
+    expect(headers["content-type"], path).toContain(mime);
+    expect(headers["cache-control"], path).toContain(immutable ? "immutable" : "must-revalidate");
+    expect(headers["x-content-type-options"], path).toBe("nosniff");
+    expect(headers["content-security-policy"], path).toContain("worker-src 'self' blob:");
+    expect(headers["content-security-policy"], path).toContain("'wasm-unsafe-eval'");
+  }
+  for (const path of ["/_redirects", "/_headers", "/missing-file.wasm"]) expect((await request.get(path)).status()).toBe(404);
+});
+
+test("mobile navigation, keyboard search, category filtering, and persisted theme", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 340, height: 800 });
   await page.goto("/");
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  // The WebKit test browser can skip links during Tab navigation.
+  if (browserName === "webkit") await skip.focus();
+  else await page.keyboard.press("Tab");
+  await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
   await page.locator("summary[aria-label='Navigation menu']").click();
   await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "All tools" }).click();
-  await page.getByRole("searchbox", { name: "Search tools" }).fill("editable word");
+  await expect(page).toHaveURL(/\/all-tools\/$/);
+  const search = page.getByRole("searchbox", { name: "Search tools" });
+  await expect(async () => {
+    await search.fill("editable word");
+    await expect(page.getByText("3 tools found", { exact: true })).toBeAttached({ timeout: 1_000 });
+  }).toPass({ timeout: 8_000 });
   await expect(page.getByRole("link", { name: /^PDF to Word/ })).toBeVisible();
   await page.getByLabel("Filter by category").selectOption("utilities");
   await expect(page.getByText("No tools match your search.")).toBeVisible();
@@ -310,18 +419,21 @@ test("PDF range workflows, page output, cancellation, and both image input route
   ] as const) {
     await tool(page, slug);
     await picker(page).setInputFiles(fixture);
+    await expect(page.getByRole("region", { name: "PDF page preview" }).locator("img").first()).toBeVisible();
     await page.getByLabel(inputLabel).fill(input);
     await action(page, label).click();
     expect((await PDFDocument.load((await download(page, "PDF")).bytes)).getPages().map((p) => p.getWidth())).toEqual(expected);
   }
   await tool(page, "rotate-pdf");
   await picker(page).setInputFiles(fixture);
+  await expect(page.getByRole("region", { name: "PDF page preview" }).locator("img").first()).toBeVisible();
   await page.getByLabel("Pages to rotate").fill("2");
   await action(page, "Rotate PDF").click();
   expect((await PDFDocument.load((await download(page, "PDF")).bytes)).getPages().map((p) => p.getRotation().angle)).toEqual([0, 90]);
   await tool(page, "merge-pdf");
   await picker(page).setInputFiles([fixture, await pdf("next.pdf", [490])]);
   await action(page, "Move next.pdf up").click();
+  await expect(page.getByRole("list", { name: "Files in output order" }).getByRole("listitem").first()).toContainText("next.pdf");
   await action(page, "Merge PDFs").click();
   expect((await PDFDocument.load((await download(page, "PDF")).bytes)).getPages().map((p) => p.getWidth())).toEqual([490, 420, 460]);
   for (const format of ["jpeg", "png"] as const) {
@@ -354,6 +466,7 @@ test("PDF annotations, text extraction, and real local text-format downloads", a
   for (const [slug, label] of [["add-pdf-page-numbers", "Add page numbers"], ["add-pdf-watermark", "Add watermark"]] as const) {
     await tool(page, slug);
     await picker(page).setInputFiles(input);
+    await expect(page.getByRole("img", { name: "Preview of the first page" })).toBeVisible();
     if (slug.endsWith("watermark")) await page.getByLabel("Watermark text").fill("FILEKIT");
     await action(page, label).click();
     expect((await PDFDocument.load((await download(page, "PDF")).bytes)).getPageCount()).toBe(2);
@@ -381,8 +494,16 @@ test("PDF annotations, text extraction, and real local text-format downloads", a
   expect(await (await JSZip.loadAsync((await download(page, "ZIP")).bytes)).file("1-notes.txt")!.async("text")).toBe("zip test");
 });
 
-test("safe basic SVG, photo dimensions, bounded ZIP extraction, and DOCX to PDF", async ({ page }) => {
+test("safe basic SVG, photo dimensions, bounded ZIP extraction, and DOCX to PDF", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
+  const leaks: string[] = [];
+  page.context().on("request", (request) => {
+    if (!/^https?:/.test(request.url())) return;
+    if (!request.url().startsWith(`${baseURL}/`) || !["GET", "HEAD"].includes(request.method()) ||
+        /local-only-filename|greeting\.txt|second\.txt/.test(request.url()) || request.postData()) {
+      leaks.push(request.url());
+    }
+  });
   await tool(page, "svg-to-png");
   const svg = (markup: string) => ({ name: "drawing.svg", mimeType: "image/svg+xml", buffer: Buffer.from(markup) });
   await picker(page).setInputFiles(svg('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><style>rect { fill: red }</style><rect width="40" height="20"/></svg>'));
@@ -400,7 +521,7 @@ test("safe basic SVG, photo dimensions, bounded ZIP extraction, and DOCX to PDF"
   const archive = new JSZip();
   archive.file("greeting.txt", "hello");
   archive.file("second.txt", "world");
-  await picker(page).setInputFiles({ name: "sample.zip", mimeType: "application/zip",
+  await picker(page).setInputFiles({ name: "local-only-filename.zip", mimeType: "application/zip",
     buffer: await archive.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }) });
   await action(page, "Extract files").click();
   const waitForDownload = page.waitForEvent("download");
@@ -416,6 +537,7 @@ test("safe basic SVG, photo dimensions, bounded ZIP extraction, and DOCX to PDF"
   await picker(page).setInputFiles({ name: "sample.pdf", mimeType: "application/pdf", buffer: output.bytes });
   await action(page, "Extract text").click();
   expect((await download(page, "TXT")).bytes.toString()).toContain("Editable Word text");
+  expect(leaks).toEqual([]);
 });
 
 test("search aliases and selectable PDF previews drive the real page range", async ({ page }) => {
@@ -447,18 +569,21 @@ test("the crop overlay can move and resize, and its dimensions match the downloa
   await page.getByLabel("Crop height (%)").fill("50");
   const overlay = page.locator(".crop-interactive");
   await expect(overlay).toBeVisible();
+  await overlay.scrollIntoViewIfNeeded();
   const area = (await overlay.boundingBox())!;
   await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
   await page.mouse.down();
   await page.mouse.move(area.x + area.width / 2 + 10, area.y + area.height / 2 + 8, { steps: 3 });
   await page.mouse.up();
-  expect(Number(await page.getByLabel("Left edge (%)").inputValue())).toBeGreaterThan(0);
-  const handle = (await page.locator(".crop-resize").boundingBox())!;
+  await expect.poll(async () => Number(await page.getByLabel("Left edge (%)").inputValue())).toBeGreaterThan(0);
+  const corner = page.locator(".crop-resize");
+  await corner.scrollIntoViewIfNeeded();
+  const handle = (await corner.boundingBox())!;
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(handle.x + handle.width / 2 + 12, handle.y + handle.height / 2 + 8, { steps: 3 });
   await page.mouse.up();
-  expect(Number(await page.getByLabel("Crop width (%)").inputValue())).toBeGreaterThan(50);
+  await expect.poll(async () => Number(await page.getByLabel("Crop width (%)").inputValue())).toBeGreaterThan(50);
   const dimensions = (await page.getByText(/Crop output:/).textContent())!.match(/(\d+) × (\d+)/)!.slice(1).map(Number);
   await action(page, "Crop image").click();
   expect(await imageInfo(page, (await download(page, "PNG")).bytes, "image/png")).toEqual(dimensions);

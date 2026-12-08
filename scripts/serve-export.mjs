@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 
 const root = resolve("out");
@@ -17,23 +17,46 @@ const contentTypes = {
   ".wasm": "application/wasm",
   ".woff2": "font/woff2",
 };
-const csp = [
-  "default-src 'self'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'", "img-src 'self' blob: data:", "worker-src 'self' blob:",
-  "connect-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'", "form-action 'self'",
-].join("; ");
+const [headerFile, redirectFile] = await Promise.all(["_headers", "_redirects"].map((file) => readFile(join(root, file), "utf8")));
+const matches = (pattern, path) => pattern.endsWith("*") ? path.startsWith(pattern.slice(0, -1)) : path === pattern;
+const headerRules = new Map();
+let activeRule;
+for (const line of headerFile.split(/\r?\n/)) {
+  if (!line.trim() || line.trimStart().startsWith("#")) continue;
+  if (!/^\s/.test(line)) {
+    activeRule = line;
+    headerRules.set(line, []);
+  } else {
+    const separator = line.indexOf(":");
+    headerRules.get(activeRule).push([line.slice(0, separator).trim(), line.slice(separator + 1).trim()]);
+  }
+}
+const redirects = new Map(redirectFile.split(/\r?\n/).map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#")).map((line) => {
+    const [from, to, status] = line.split(/\s+/);
+    return [from, { to, status: Number(status) }];
+  }));
 
 createServer(async (request, response) => {
-  response.setHeader("X-Content-Type-Options", "nosniff");
-  response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.setHeader("Content-Security-Policy", csp);
   if (request.method !== "GET" && request.method !== "HEAD") {
     response.writeHead(405, { Allow: "GET, HEAD" }).end();
     return;
   }
 
   try {
-    const pathname = decodeURIComponent(new URL(request.url, "http://127.0.0.1").pathname);
+    const url = new URL(request.url, "http://127.0.0.1");
+    const pathname = decodeURIComponent(url.pathname);
+    const redirect = redirects.get(pathname);
+    if (redirect) {
+      response.writeHead(redirect.status, { Location: redirect.to + url.search }).end();
+      return;
+    }
+    response.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+    for (const [pattern, headers] of headerRules) {
+      if (!pattern.startsWith("/") || !matches(pattern, pathname)) continue;
+      for (const [name, value] of headers) response.setHeader(name, value);
+    }
+    if (pathname === "/_headers" || pathname === "/_redirects") throw new Error("Hosting configuration");
     let file = resolve(root, "." + pathname);
     if (file !== root && !file.startsWith(root + sep)) {
       response.writeHead(403).end();

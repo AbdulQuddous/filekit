@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { PolicyPage } from "@/components/policy-page";
+import { pageMetadata } from "@/lib/site-metadata";
 
-export const metadata: Metadata = { title: "Terms of use draft", robots: { index: false } };
+export const metadata: Metadata = {
+  ...pageMetadata("/terms/", "Terms of use draft", "Read FileKit’s draft terms for using its tools and checking conversion results."),
+  robots: { index: false, follow: false },
+};
 
 export default function TermsPage() {
   return <PolicyPage title="Terms of use" sections={[

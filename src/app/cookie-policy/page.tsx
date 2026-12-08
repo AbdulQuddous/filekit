@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { PolicyPage } from "@/components/policy-page";
+import { pageMetadata } from "@/lib/site-metadata";
 
-export const metadata: Metadata = { title: "Cookie policy draft", robots: { index: false } };
+export const metadata: Metadata = {
+  ...pageMetadata("/cookie-policy/", "Cookie policy draft", "Read how FileKit stores theme preferences and what its draft cookie policy covers."),
+  robots: { index: false, follow: false },
+};
 
 export default function CookiePage() {
   return <PolicyPage title="Cookie policy" sections={[

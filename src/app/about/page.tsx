@@ -7,7 +7,7 @@ export const metadata = pageMetadata("/about/", "About FileKit", description);
 
 export default function AboutPage() {
   return <>
-    <Breadcrumbs current="About FileKit" />
+    <Breadcrumbs current="About FileKit" path="/about/" />
     <section className="intro"><h1>About FileKit</h1><p>{description}</p></section>
     <p className="format-notes">FileKit processes selected files on your device. You can use the tools without creating an account and download the result directly from your browser.</p>
     <Link className="button button-primary mt-4" href="/all-tools/">Explore the tools</Link>

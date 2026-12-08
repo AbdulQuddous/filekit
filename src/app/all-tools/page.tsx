@@ -7,7 +7,7 @@ export const metadata = pageMetadata("/all-tools/", "All tools", description);
 
 export default function AllToolsPage() {
   return <>
-    <Breadcrumbs current="All tools" />
+    <Breadcrumbs current="All tools" path="/all-tools/" />
     <section className="intro"><h1>All tools</h1><p>{description}</p></section>
     <ToolDirectory filter />
   </>;

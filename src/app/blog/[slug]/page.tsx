@@ -26,7 +26,7 @@ export default async function GuidePage({ params }: Props) {
   const guide = await findGuide(params);
   const ad = guideAdFrame(process.env.FILEKIT_AD_FRAME_URL);
   return <>
-    <Breadcrumbs current={guide.title} parent={{ href: "/blog/", title: "Blog" }} />
+    <Breadcrumbs current={guide.title} path={`/blog/${guide.slug}/`} parent={{ href: "/blog/", title: "Blog" }} />
     <article className="article-content">
       <header className="intro">
         <h1>{guide.title}</h1>

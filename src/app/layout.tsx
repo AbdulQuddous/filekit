@@ -3,12 +3,12 @@ import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { GeistSans } from "geist/font/sans";
 import type { ReactNode } from "react";
-import { homeDescription, resolveSiteOrigin } from "../lib/site-metadata";
+import { buildSiteOrigin, homeDescription } from "../lib/site-metadata";
 import { SiteNavigation } from "@/components/site-navigation";
 import { searchVerification } from "@/lib/optional-integrations";
 import "./globals.css";
 
-const origin = resolveSiteOrigin(process.env.SITE_URL);
+const origin = buildSiteOrigin();
 
 export const metadata: Metadata = {
   title: { default: "FileKit", template: "%s | FileKit" },

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ToolPage } from "../../components/tool-page";
-import { pageMetadata } from "../../lib/site-metadata";
+import { legacyToolIds, pageMetadata } from "../../lib/site-metadata";
 import { isToolId, toolPath, tools } from "../../lib/tool-catalog";
 
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return ["merge-pdf", "split-pdf", "images-to-pdf", "pdf-to-png", "compress-image"].map((tool) => ({ tool }));
+  return legacyToolIds.filter((tool) => tool !== "pdf-to-word").map((tool) => ({ tool }));
 }
 
 type Props = { params: Promise<{ tool: string }> };

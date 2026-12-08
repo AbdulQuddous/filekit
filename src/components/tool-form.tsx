@@ -37,6 +37,16 @@ export function ToolForm({ id }: { id: ToolId }) {
   const rememberPageCount = useCallback((key: number, pages: number) => {
     setPageCounts((previous) => previous[key] === pages ? previous : { ...previous, [key]: pages });
   }, []);
+  const attachDownload = useCallback((link: HTMLAnchorElement | null) => {
+    if (!link || !result) return;
+    const url = URL.createObjectURL(result.blob);
+    link.href = url;
+    downloadLink.current = link;
+    return () => {
+      downloadLink.current = null;
+      URL.revokeObjectURL(url);
+    };
+  }, [result]);
 
   useEffect(() => () => {
     controller.current?.abort();
@@ -221,16 +231,7 @@ export function ToolForm({ id }: { id: ToolId }) {
           }}>Cancel</button>
         )}
         {result && (
-          <a className="button button-download" download={result.name} ref={(link) => {
-            if (!link) return;
-            const url = URL.createObjectURL(result.blob);
-            link.href = url;
-            downloadLink.current = link;
-            return () => {
-              downloadLink.current = null;
-              URL.revokeObjectURL(url);
-            };
-          }}>
+          <a className="button button-download" download={result.name} ref={attachDownload}>
             <Download size={18} aria-hidden="true" /> Download {result.additional ? result.name : extension}
           </a>
         )}

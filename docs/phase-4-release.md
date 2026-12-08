@@ -17,6 +17,8 @@ Verify the release artifact, confirm the deployed routes and worker assets load 
 
 ## Static hosting
 
+The [Cloudflare Pages deployment guide](../CLOUDFLARE_DEPLOYMENT.md) contains the settings, owner steps, and public-host verification checklist for the chosen host.
+
 - Set `SITE_URL` to the confirmed HTTPS origin at build time. Publish the full `out/` directory at the origin root with directory indexes and a 404 fallback that returns status 404.
 - Serve workers and JavaScript with a JavaScript MIME type, fonts as `font/woff2` and WebAssembly as `application/wasm`. Serve `robots.txt`, `sitemap.xml` and the social PNG with the corresponding media types.
 - Use security headers appropriate to the host. The loopback test server exercises `X-Content-Type-Options`, `Referrer-Policy` and a same-origin-oriented CSP that supports static Next.js scripts, Blob workers, generated previews, and WebAssembly.

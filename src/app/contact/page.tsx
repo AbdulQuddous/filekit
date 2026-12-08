@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { pageMetadata } from "@/lib/site-metadata";
 
-export const metadata: Metadata = { title: "Contact", description: "Contact information for FileKit.", robots: { index: false } };
+export const metadata: Metadata = {
+  ...pageMetadata("/contact/", "Contact", "Contact information for FileKit."),
+  robots: { index: false, follow: false },
+};
 
 export default function ContactPage() {
   const configured = process.env.CONTACT_EMAIL?.trim();

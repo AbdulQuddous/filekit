@@ -10,7 +10,7 @@ export function ToolList({ ids }: { ids: readonly ToolId[] }) {
         const Icon = tool.category === "pdf-tools" ? FileText : ImageIcon;
         return (
           <li key={id}>
-            <Link className="tool-card" href={toolPath(id)}>
+            <Link className="tool-card" href={toolPath(id)} prefetch={false}>
               <span className="tool-icon"><Icon size={24} aria-hidden="true" /></span>
               <span className="tool-copy">
                 <strong>{tool.title}</strong>

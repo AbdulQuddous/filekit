@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
-import { resolveSiteOrigin } from "../lib/site-metadata";
+import { buildSiteOrigin } from "../lib/site-metadata";
 
 export const dynamic = "force-static";
 
 export default function robots(): MetadataRoute.Robots {
-  const origin = resolveSiteOrigin(process.env.SITE_URL);
-  if (!origin) return { rules: { userAgent: "*", disallow: "/" } };
-  return { rules: { userAgent: "*", allow: "/" }, sitemap: new URL("/sitemap.xml", origin).href };
+  const origin = buildSiteOrigin();
+  return {
+    rules: { userAgent: "*", allow: "/" },
+    sitemap: origin ? new URL("/sitemap.xml", origin).href : undefined,
+  };
 }

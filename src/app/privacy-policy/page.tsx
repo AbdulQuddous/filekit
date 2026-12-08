@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { PolicyPage } from "@/components/policy-page";
+import { pageMetadata } from "@/lib/site-metadata";
 
-export const metadata: Metadata = { title: "Privacy policy draft", robots: { index: false } };
+export const metadata: Metadata = {
+  ...pageMetadata("/privacy-policy/", "Privacy policy draft", "Read the FileKit draft privacy policy for local file processing, site requests and support."),
+  robots: { index: false, follow: false },
+};
 
 export default function PrivacyPage() {
   return <PolicyPage title="Privacy policy" sections={[
