@@ -1,0 +1,76 @@
+# FileKit tasks
+
+## Phase 1 · Foundation · Complete
+
+- [x] Inspect existing dependencies and choose the application, styling, testing, and DOCX stack.
+- [x] Write four phase documents and the local development guide.
+- [x] Initialize Git and add application and quality-check configuration.
+- [x] Add browser-local PDF text extraction and editable DOCX proof of concept.
+- [x] Pass all four automated tests, ESLint, TypeScript checks, and the production build.
+- [x] Verify production conversion, error recovery, local asset requests, and DOCX download in Chromium.
+- [x] Open, edit, save, and reopen a browser-generated DOCX in Microsoft Word.
+
+## Phase 2 · Browser tools · Complete
+
+- [x] Expand PDF fixtures and support right-to-left Word paragraphs.
+- [x] Ship PDF merge, split, images-to-PDF, PDF-to-PNG, and image compression.
+- [x] Share input validation, progress, cancellation, and local downloads across all six tools.
+- [x] Evaluate on-device OCR with same-origin assets and document the limits of the prototype.
+- [x] Pass tests, lint, type checking, build, the production browser smoke test, and a Microsoft Word edit/save/reopen check.
+
+## Phase 3 · Discovery · Complete
+
+- [x] Publish the tool catalog, category pages, breadcrumbs, and related-tool links in static HTML.
+- [x] Generate route metadata, a shared social image, sitemap, and robots from the build configuration.
+- [x] Improve keyboard focus, navigator links, status announcements, and control contrast.
+- [x] Verify all nine public pages with and without a configured origin, and pass automated checks, keyboard testing, and responsive browser checks.
+
+## Phase 4 · Release
+
+- [x] Add locked-install CI and a repeatable Playwright suite against the production export.
+- [x] Verify core downloads, malformed file handling, cancellation, local networking, and object URL cleanup in Chrome.
+- [x] Open, edit, save, and reopen the latest browser-generated DOCX in Microsoft Word.
+- [x] Document deployment, caching, required MIME types, and artifact rollback.
+- [ ] Verify Firefox, Safari, assistive technology, and LibreOffice compatibility.
+- [ ] Confirm the public origin, support address, hosting environment, and policy approval, then verify an authorized deployment.
+
+## Master brief expansion
+
+- [x] Configure Tailwind, Geist, the import alias, branded UI, theme preference, and mobile navigation.
+- [x] Add searchable directory and category filters, canonical `/tools/` routes, and compatibility paths for the six original tools.
+- [x] Add core image settings, image previews, batch conversion, PDF page operations, PDF preview, and JPG/PNG outputs.
+- [x] Produce editable DOCX with the `docx` package and verify headings, text blocks, page breaks, and right-to-left text.
+- [x] Add five static guides, owner-review policy drafts, a custom 404, breadcrumb structured data, social metadata, and search verification configuration.
+- [x] Verify 49 tool routes, including text-only DOCX-to-PDF, bounded ZIP extraction, and basic SVG rasterization.
+- [x] Document optional consent-based guide ad placement and a file-data-free analytics design. The default build keeps both disabled.
+- [ ] Evaluate HEIC decoding on supported browsers and review redistribution terms before making HEIC to JPG available.
+- [x] Verify lossless QPDF compression on multi-page, small and form-bearing test PDFs. Include the working compression route in the static catalog.
+- [ ] Evaluate advanced PDF-to-Word table and image fidelity, production OCR, and richer document previews separately.
+- [ ] Review and verify any advertising provider, analytics integration, or premium service before enabling it.
+
+## Final development brief
+
+### Phase 1 · Data integrity
+
+- [x] Preserve exact number tokens in JSON formatting and CSV export. Parse single-column and header-only CSV, quoted fields, BOMs and exact text identifiers. Reject malformed CSV.
+- [x] Keep PDF overlays inside the visible page box at 0°, 90°, 180° and 270°. Verify numbers and all four watermark positions in rendered portrait and landscape pages.
+- [x] Validate ZIP entry paths, sizes and streamed CRCs. Verify valid stored and deflated entries and reject a corrupted entry.
+
+### Phase 2 · Tool workflows
+
+- [x] Add ranked catalog aliases, merge document counts and per-file previews, and selectable thumbnail batches for split, extract, delete and rotate.
+- [x] Add a movable, resizable crop box with aspect presets, visible pixel dimensions and numeric controls.
+- [x] Verify crop movement with simulated touch and merge preview updates after reordering and removal in Chrome.
+- [x] Add tool-specific instructions, troubleshooting for common conversion failures and related-workflow links.
+
+### Phase 3 · Missing tools
+
+- [x] Add lossless PDF compression with three levels, original and output sizes, cancellation, and an original-byte fallback when the resulting file is no smaller.
+- [x] Evaluate HEIC decoding locally and verify true JPEG output in a prototype.
+- [ ] Select a redistribution approach for HEIC and validate limits and codec variants across the supported browsers before shipping the route.
+
+### Phase 4 · Editable Word fidelity
+
+- [x] Preserve editable text and source-page breaks. Improve clear two-column reading order, fallback fonts, available whole-line bold and italic styling, short semantic lists and aligned numeric tables.
+- [x] Open a browser-generated DOCX in Microsoft Word, edit a table cell, save, and reopen the document with the edit intact.
+- [ ] Extend PDF-to-Word coverage for embedded images, mixed inline styles, complex reading order, and less structured tables. OCR remains a separate effort.

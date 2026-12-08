@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+public/pdfjs/
+public/image-compression/
+public/qpdf/
+public/licenses/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
+.env*
+!.env.example
