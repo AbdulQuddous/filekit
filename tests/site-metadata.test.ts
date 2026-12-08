@@ -6,15 +6,16 @@ import { categoryIds, isToolId, toolIds, toolPath } from "../src/lib/tool-catalo
 test("accepts only a confirmed HTTPS origin for absolute metadata URLs", () => {
   assert.equal(resolveSiteOrigin("  "), undefined);
   assert.equal(resolveSiteOrigin("  https://filekit.example/ "), "https://filekit.example");
+  assert.equal(resolveSiteOrigin("https://filekit-89x.pages.dev/"), "https://filekit-89x.pages.dev");
   for (const value of ["filekit.example", "ftp://filekit.example", "https://u:p@filekit.example",
     "https://filekit.example/path/", "https://filekit.example/?q=1", "https://filekit.example/#",
-    "http://filekit.example", "https://filekit.pages.dev", "https://preview.filekit.pages.dev."]) {
+    "http://filekit.example", "https://preview.filekit-89x.pages.dev", "https://12ab34cd.filekit-89x.pages.dev."]) {
     assert.throws(() => resolveSiteOrigin(value), /SITE_URL/);
   }
 });
 
 test("Cloudflare preview branches ignore a production origin inherited at build time", () => {
-  const env = { CF_PAGES: "1", SITE_URL: "https://filekit.example" };
+  const env = { CF_PAGES: "1", SITE_URL: "https://filekit-89x.pages.dev", CF_PAGES_URL: "https://12ab34cd.filekit-89x.pages.dev" };
   assert.equal(buildSiteOrigin({ ...env, CF_PAGES_BRANCH: "preview" }), undefined);
   assert.equal(buildSiteOrigin(env), undefined);
   assert.equal(buildSiteOrigin({ ...env, CF_PAGES_BRANCH: "main" }), env.SITE_URL);

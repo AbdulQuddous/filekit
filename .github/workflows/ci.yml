@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      SITE_URL: https://filekit.example
+      SITE_URL: https://filekit-89x.pages.dev
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

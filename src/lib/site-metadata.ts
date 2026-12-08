@@ -16,7 +16,6 @@ export function resolveSiteOrigin(value: string | undefined) {
   if (!url || url.protocol !== "https:" || url.href !== `${url.origin}/`) {
   throw new Error("SITE_URL must be a valid HTTPS origin without credentials, path, query, or fragment.");
 }
-
   return url.origin;
 }
 

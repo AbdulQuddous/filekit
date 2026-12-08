@@ -22,6 +22,20 @@ for (const name of ["_headers", "_redirects"]) {
   const [source, exported] = await Promise.all([readFile(join("public", name)), readFile(join(root, name))]);
   assert.deepEqual(exported, source, `${name} must be copied into the export.`);
 }
+
+// Keep crawler response headers scoped to branch and deployment hosts.
+const headerLines = (await readFile(join(root, "_headers"), "utf8")).split(/\r?\n/);
+const robotsRules = [];
+let headerPattern = "";
+for (const line of headerLines) {
+  const value = line.trim();
+  if (!value || value.startsWith("#")) continue;
+  if (!/^\s/.test(line)) headerPattern = value;
+  else if (/^x-robots-tag\s*:/i.test(value)) robotsRules.push([headerPattern, value.toLowerCase()]);
+}
+assert.deepEqual(robotsRules, [["https://:version.:project.pages.dev/*", "x-robots-tag: noindex"]],
+  "Only Cloudflare Pages preview hosts should receive an X-Robots-Tag from _headers.");
+
 for (const asset of assets) {
   const info = await stat(join(root, asset));
   assert.ok(info.isFile() && info.size, `Missing or empty asset: ${asset}`);

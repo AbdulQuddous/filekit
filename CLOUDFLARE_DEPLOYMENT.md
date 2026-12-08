@@ -23,7 +23,7 @@ Import the existing GitHub repository into a **Pages** project and use the follo
 | Name | Production | Preview |
 | --- | --- | --- |
 | `SKIP_DEPENDENCY_INSTALL` | `1`. The explicit build command runs `npm ci`. | `1` |
-| `SITE_URL` | Leave unset until the final HTTPS origin is confirmed. Then use that exact origin without a path, query, or fragment. Required for indexing. | Leave unset. Cloudflare builds of branches other than `main` ignore it. |
+| `SITE_URL` | `https://filekit-89x.pages.dev`. Use the exact public HTTPS origin without a path, query, or fragment. Required for indexing. | Leave unset. Cloudflare builds of branches other than `main` ignore it. |
 | `CONTACT_EMAIL` | Set to the approved public support address before launch. | Optional |
 | `GOOGLE_SITE_VERIFICATION` | Optional. Use Google’s tag content only if verifying a URL-prefix property by HTML tag. | Leave unset |
 | `BING_SITE_VERIFICATION` | Optional. Use Bing’s HTML tag content if using that verification method. | Leave unset |
@@ -38,14 +38,26 @@ For local verification, `FILEKIT_TEST_PORT` overrides the loopback port. Set `PL
 
 ## Custom domain and indexing
 
-1. Start with `SITE_URL` unset. Keep sensitive previews behind Cloudflare Access if you need restricted access. An indexing directive does not restrict site access.
-2. In the Pages project, open **Custom domains** and associate the final hostname. For a root domain, use an active Cloudflare zone and its assigned nameservers. For a subdomain with external DNS, create the CNAME to the assigned project hostname after adding the domain in Pages. Wait for the domain and HTTPS certificate to be active. [Cloudflare custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/) · [Preview access](https://developers.cloudflare.com/pages/configuration/preview-deployments/)
-3. Confirm the support address and approve the privacy, terms, and cookie policies in the source. Add the HTTPS origin as Production `SITE_URL` and rebuild `main`. Verify that HTTP redirects to HTTPS. If alternate custom hostnames are connected, redirect them to the chosen hostname.
-4. Optionally redirect the default `<project>.pages.dev` hostname to the custom domain using a Cloudflare Bulk Redirect after HTTPS is active. Use a 301. Enable subpath matching, preserve the path suffix and query string, and leave Include subdomains off so branch and hash previews remain usable. The export sends `X-Robots-Tag: noindex` on both default and preview `pages.dev` hostnames. [Redirect the Pages hostname](https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/) · [Pages headers](https://developers.cloudflare.com/pages/configuration/headers/)
+1. The current production site uses `https://filekit-89x.pages.dev`. Leave `SITE_URL` unset in Preview. The export adds `X-Robots-Tag: noindex` only to branch and hash hostnames such as `<branch>.filekit-89x.pages.dev`. Cloudflare also applies that header by default to preview deployments. Use Cloudflare Access for previews that require restricted access. [Pages headers](https://developers.cloudflare.com/pages/configuration/headers/) · [Preview access and indexing](https://developers.cloudflare.com/pages/configuration/preview-deployments/)
+2. When moving to a custom domain, use **Custom domains** in Pages to associate the new hostname. For a root domain, use an active Cloudflare zone and its assigned nameservers. For a subdomain with external DNS, create the CNAME to the assigned project hostname after adding the domain in Pages. Wait for the domain and HTTPS certificate to be active. [Cloudflare custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/)
+3. Update Production `SITE_URL` to the new HTTPS origin and rebuild `main`. Verify HTTPS and redirect any alternate custom hostnames to the chosen hostname.
+4. Redirect the old production Pages hostname to the new domain using a Cloudflare Bulk Redirect once the new origin is ready. Use a 301. Enable subpath matching, preserve the path suffix and query string, and leave Include subdomains off so branch and hash previews remain usable. [Redirect the Pages hostname](https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/)
 
 The indexable build publishes **64 sitemap URLs** from the actual route inventory. It lists 50 canonical tools, five categories, five guides, the homepage, All tools, About and Blog. The six old tool URLs send permanent redirects to their counterparts under `/tools/`. The current crawl inventory excludes HEIC-to-JPG, contact and policy draft pages, 404 pages and legacy URLs.
 
 The production `robots.txt` permits crawling and points to the HTTPS sitemap. A build without a confirmed origin has no canonical URLs, emits `noindex` metadata, and leaves its sitemap empty. Its `robots.txt` omits the sitemap directive and lets crawlers read the `noindex` tag. [Google’s noindex guidance](https://developers.google.com/search/docs/crawling-indexing/block-indexing)
+
+### Search Console reports an X-Robots-Tag error
+
+Deploy the revision whose exported `_headers` applies `X-Robots-Tag: noindex` only to the two-label Pages preview pattern. In Cloudflare, check that the successful **Production** deployment uses that revision and the current Production `SITE_URL`. Verify the homepage and a tool return HTTP 200 with no `X-Robots-Tag: noindex`, and confirm that a branch or hash preview still returns the header. If the old directive persists on the new production revision, inspect any additional Cloudflare response header rules.
+
+```powershell
+curl.exe -fsS -D - -o NUL https://filekit-89x.pages.dev/
+curl.exe -fsS -D - -o NUL https://filekit-89x.pages.dev/tools/pdf-to-word/
+curl.exe -fsS https://filekit-89x.pages.dev/robots.txt
+```
+
+Once the live headers are correct, use **URL Inspection → Test live URL** in Search Console. When it reports that indexing is allowed, request indexing. [Google URL Inspection](https://support.google.com/webmasters/answer/9012289)
 
 ## Headers, caching and static assets
 

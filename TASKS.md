@@ -87,3 +87,10 @@
 - [ ] Recheck Firefox’s WebP downloads and complete real Safari, LibreOffice and manual screen-reader testing.
 - [ ] Confirm the public custom domain and support address, approve the draft policies, and run the live Pages and HTTPS checks.
 - [ ] Verify search ownership and submit the live canonical sitemap once the domain is active.
+
+## Production Pages indexing
+
+- [x] Reproduce the live `X-Robots-Tag: noindex` response and remove the production-host rule from the static export.
+- [x] Keep the preview-only header rule and guard its scope during the build.
+- [x] Verify the production origin, 64 sitemap URLs, preview indexing safeguards, and worker-backed workflows in the corrected export. Both builds, lint, TypeScript, 39 automated tests, and 19 production Chrome tests passed.
+- [ ] Deploy the corrected revision to Pages Production, verify the live response, and retest the URL in Search Console.
